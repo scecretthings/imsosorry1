@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>I'm sorry</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { 
+      width: 100%; height: 100vh; overflow: hidden; background: #0a0a18;
+      font-family: sans-serif;
+    }
+    canvas { display: block; width: 100%; height: 100%; }
+    .hint {
+      position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
+      color: rgba(255,255,255,0.5); font-size: 12px; letter-spacing: 2px;
+      background: rgba(0,0,0,0.4); backdrop-filter: blur(10px);
+      padding: 8px 20px; border-radius: 30px; z-index: 10;
+      pointer-events: none;
+    }
+  </style>
+</head>
+<body>
+  <div class="hint">✦ cham & xoay ✦</div>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.157.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.157.0/examples/jsm/"
+      }
+    }
+  </script>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { FontLoader } from 'three/addons/loaders/FontLoader.js';
+    import { TextGeometry } from 'three/addons/geometries/TextGeometry.js';
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x0a0a18);
+    scene.fog = new THREE.Fog(0x0a0a18, 4, 18);
+
+    const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 50);
+    camera.position.set(0, 0.6, 6.5);
+    camera.lookAt(0, 0, 0);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    document.body.appendChild(renderer.domElement);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.08;
+    controls.rotateSpeed = 0.6;
+    controls.zoomSpeed = 0.5;
+    controls.minDistance = 3.5;
+    controls.maxDistance = 12;
+    controls.target.set(0, 0.3, 0);
+    controls.autoRotate = true;
+    controls.autoRotateSpeed = 0.8;
+    controls.update();
+
+    let idleTimer;
+    renderer.domElement.addEventListener('touchstart', () => {
+      controls.autoRotate = false;
+      clearTimeout(idleTimer);
+      idleTimer = setTimeout(() => { controls.autoRotate = true; }, 3000);
+    });
+
+    // Ánh sáng
+    scene.add(new THREE.AmbientLight(0x334466, 0.8));
+    
+    const keyLight = new THREE.DirectionalLight(0xffffff, 2.5);
+    keyLight.position.set(3, 5, 4);
+    keyLight.castShadow = true;
+    keyLight.shadow.mapSize.width = 1024;
+    keyLight.shadow.mapSize.height = 1024;
+    keyLight.shadow.camera.near = 0.5;
+    keyLight.shadow.camera.far = 30;
+    keyLight.shadow.camera.left = -6;
+    keyLight.shadow.camera.right = 6;
+    keyLight.shadow.camera.top = 4;
+    keyLight.shadow.camera.bottom = -2;
+    keyLight.shadow.bias = -0.0001;
+    scene.add(keyLight);
+
+    scene.add(new THREE.DirectionalLight(0x8899ff, 1.2).position.set(-3, 1, -1));
+    scene.add(new THREE.DirectionalLight(0xff7799, 1.5).position.set(0, 1, -4));
+    scene.add(new THREE.PointLight(0x6644aa, 2, 8).position.set(0, -1.5, 2));
+    scene.add(new THREE.PointLight(0xff6699, 1.5, 6).position.set(-2, 0.5, -1.5));
+
+    // Sàn đổ bóng
+    const floor = new THREE.Mesh(
+      new THREE.PlaneGeometry(20, 20),
+      new THREE.MeshStandardMaterial({ color: 0x111122, roughness: 0.9, transparent: true, opacity: 0.4 })
+    );
+    floor.rotation.x = -Math.PI / 2;
+    floor.position.y = -1.8;
+    floor.receiveShadow = true;
+    scene.add(floor);
+
+    // Tải font và tạo chữ 3D
+    const loader = new FontLoader();
+    loader.load('https://unpkg.com/three@0.157.0/examples/fonts/helvetiker_bold.typeface.json', (font) => {
+      const geom = new TextGeometry("I'm sorry", {
+        font: font,
+        size: 1.1,
+        height: 0.35,
+        curveSegments: 8,
+        bevelEnabled: true,
+        bevelThickness: 0.06,
+        bevelSize: 0.04,
+        bevelSegments: 5
+      });
+
+      geom.computeBoundingBox();
+      const box = geom.boundingBox;
+      const cx = (box.max.x - box.min.x) / 2;
+      const cy = (box.max.y - box.min.y) / 2;
+
+      const mat = new THREE.MeshStandardMaterial({
+        color: 0xddccff,
+        roughness: 0.25,
+        metalness: 0.3,
+        emissive: new THREE.Color(0x110022),
+        emissiveIntensity: 0.3
+      });
+
+      const mesh = new THREE.Mesh(geom, mat);
+      mesh.position.set(-cx, -cy + 0.2, 0);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      scene.add(mesh);
+    });
+
+    // Hạt lấp lánh
+    const pGeo = new THREE.BufferGeometry();
+    const count = 400;
+    const pos = new Float32Array(count * 3);
+    const col = new Float32Array(count * 3);
+    const palette = [0xd4b5ff, 0xffb7c5, 0xb5d0ff, 0xffd6e0, 0xe0c3ff].map(c => new THREE.Color(c));
+    
+    for (let i = 0; i < count * 3; i += 3) {
+      const r = 2.5 + Math.random() * 4;
+      const t = Math.random() * Math.PI * 2;
+      const p = Math.asin((Math.random() * 2) - 1);
+      pos[i] = Math.cos(t) * Math.cos(p) * r;
+      pos[i+1] = Math.sin(p) * r * 0.8 + 0.3;
+      pos[i+2] = Math.sin(t) * Math.cos(p) * r;
+      const c = palette[Math.floor(Math.random() * palette.length)];
+      col[i] = c.r; col[i+1] = c.g; col[i+2] = c.b;
+    }
+    pGeo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    pGeo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    
+    const texCanvas = document.createElement('canvas');
+    texCanvas.width = 32; texCanvas.height = 32;
+    const ctx = texCanvas.getContext('2d');
+    ctx.beginPath(); ctx.arc(16, 16, 12, 0, Math.PI*2);
+    const grd = ctx.createRadialGradient(16, 16, 0, 16, 16, 12);
+    grd.addColorStop(0, 'white'); grd.addColorStop(1, 'transparent');
+    ctx.fillStyle = grd; ctx.fill();
+    
+    const particles = new THREE.Points(pGeo, new THREE.PointsMaterial({
+      size: 0.08, map: new THREE.CanvasTexture(texCanvas),
+      blending: THREE.AdditiveBlending, depthWrite: false,
+      vertexColors: true, transparent: true, opacity: 0.7
+    }));
+    scene.add(particles);
+
+    // Vòng sáng
+    const ring1 = new THREE.Mesh(
+      new THREE.TorusGeometry(2.2, 0.015, 32, 120),
+      new THREE.MeshStandardMaterial({ color: 0x9988cc, emissive: new THREE.Color(0x220044), roughness: 0.3, metalness: 0.4, transparent: true, opacity: 0.5 })
+    );
+    ring1.position.y = 0.2;
+    scene.add(ring1);
+
+    const ring2 = new THREE.Mesh(
+      new THREE.TorusGeometry(2.5, 0.01, 16, 80),
+      new THREE.MeshStandardMaterial({ color: 0xbbaaff, emissive: new THREE.Color(0x110033), roughness: 0.4, metalness: 0.2, transparent: true, opacity: 0.35 })
+    );
+    ring2.rotation.x = Math.PI / 2;
+    ring2.position.y = 0.3;
+    scene.add(ring2);
+
+    // Animation
+    function animate() {
+      const time = performance.now() * 0.001;
+      controls.update();
+      ring1.rotation.z += 0.002;
+      ring1.rotation.y += 0.001;
+      ring2.rotation.x += 0.0015;
+      ring2.rotation.y += 0.001;
+      particles.rotation.y += 0.0003;
+      particles.rotation.x += 0.0002;
+      const pulse = 0.45 + Math.sin(time * 2.5) * 0.1;
+      ring1.material.opacity = pulse;
+      ring2.material.opacity = pulse * 0.7;
+      renderer.render(scene, camera);
+      requestAnimationFrame(animate);
+    }
+    animate();
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+  </script>
+</body>
+</html>
